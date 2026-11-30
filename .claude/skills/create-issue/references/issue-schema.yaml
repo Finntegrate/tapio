@@ -20,6 +20,10 @@
 #                         require no deep knowledge of the agent topology or RAG
 #                         internals. Default false.
 # blocked_by  (optional)  GitHub issue numbers this issue depends on, e.g. [12, 17].
+# milestone   (optional)  Title of an open GitHub milestone, e.g. "3.1.0". Passed as
+#                         `gh issue create --milestone`; every milestone in a batch is
+#                         checked to exist before any issue is created. Don't also
+#                         mention the milestone in the description.
 #
 # Area label taxonomy
 # -------------------
@@ -53,6 +57,7 @@ issues:
     help_wanted: false
     good_first_issue: false
     blocked_by: []
+    milestone: "3.1.0"
 
   - title: "Example: Document local development setup for Windows"
     type: Task

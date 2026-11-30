@@ -56,6 +56,7 @@ From the description (and informed by any related issues found above), determine
 - **Area labels**: one or more from the taxonomy below — pick all that genuinely apply
 - **help wanted**: add if the issue would benefit from community contribution
 - **good first issue**: add only if self-contained, well-scoped, requires no deep knowledge of the agent topology or RAG internals, and is XS–S effort
+- **Milestone** (optional): only if the user names one or the YAML entry sets `milestone`. It must be the title of an open GitHub milestone (see Step 3). It goes in the milestone field only, never as a sentence in the body
 - **Body**: 2–4 sentences describing what and why, followed by a `**Checklist:**` of `- [ ]` items
 
 If related issues were found in Step 0, note them in the body where relevant (e.g. "Depends on #12 which introduces the tool registry").
@@ -93,6 +94,7 @@ Present the derived fields in a compact block before doing anything:
 Title:   <title>
 Type:    <Bug | Feature | Task>
 Labels:  <comma-separated labels>
+Milestone: <title, or "none">
 Related: <#N — title, or "none">
 ---
 <issue body>
@@ -113,16 +115,27 @@ gh issue create \
   --repo Finntegrate/tapio \
   --title "<title>" \
   --body-file "<path-to-temp-body-file>" \
-  --label "<comma,separated,labels>"
+  --label "<comma,separated,labels>" \
+  --milestone "<milestone title>"   # only when a milestone was set
 ```
 
 Using `--body-file` avoids breakage from newlines, quotes, or backticks in the issue body. Print the returned issue URL.
+
+If a milestone is set, first check it is an open milestone, since `gh` rejects an unknown one:
+
+```bash
+gh api repos/Finntegrate/tapio/milestones --paginate --jq '.[].title'
+```
+
+This lists open milestones only. If the title isn't there, stop, show the list, and ask which one was meant (or whether to drop the milestone). Don't create the milestone yourself.
 
 ---
 
 ## Step 4 — Batch mode (optional)
 
 If `$ARGUMENTS` is a path to a `.yaml` file (e.g. `docs/planned-issues.yaml`), process each issue entry in sequence. For each entry, run the backlog scan for that issue's title/description, then confirm and create as above.
+
+Before creating anything, collect every distinct `milestone` in the file and check them all against the open milestones in one call (the command in Step 3). If any is missing, stop before the first issue is created, list the missing titles and the open ones, and ask the user to fix the file. Checking up front means a typo can't leave a batch half created. Pass each entry's milestone as `--milestone`; entries without one get none.
 
 The YAML schema is at [references/issue-schema.yaml](references/issue-schema.yaml).
 
