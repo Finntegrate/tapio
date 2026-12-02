@@ -35,6 +35,9 @@ mise run register:release       # build the edition named by the source's regist
 mise run test:register          # unit tests
 ```
 
+To add, supersede, or correct a concept, and to cut the edition that goes with
+the change, follow [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Two projections turn the register into what a model consumes:
 
 ```bash
