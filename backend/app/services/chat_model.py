@@ -43,11 +43,6 @@ _LOOPBACK_HOSTS: Final = {"localhost", "127.0.0.1", "::1"}
 # Cap on prior turns included as context, to avoid overflowing the model's context window.
 MAX_HISTORY_MESSAGES = 10
 
-# ChatOllama has no top-level `timeout` field — a bare `timeout=` kwarg is silently
-# dropped. Its request timeout instead goes through `client_kwargs`, forwarded verbatim
-# to the underlying httpx client. Every other provider accepts `timeout` directly.
-_OLLAMA_PROVIDER = "ollama"
-
 # Answer generation wants some variety in wording; safety classification wants the same
 # message to get the same verdict every time (#207), so the guardrail stage samples greedily.
 GENERATION_TEMPERATURE: Final = 0.7
@@ -104,7 +99,7 @@ def build_chat_model(
         max_tokens_kwarg: config.max_tokens,
     }
     if timeout is not None:
-        if provider_name == _OLLAMA_PROVIDER:
+        if provider and provider.timeout_in_client_kwargs:
             kwargs["client_kwargs"] = {"timeout": timeout}
         else:
             kwargs["timeout"] = timeout

@@ -32,6 +32,8 @@ class ProviderConfig:
             from, or ``None`` for a provider with no such notion.
         infra_error_types: Exception types this provider's SDK raises for
             connection/timeout/server-level failures.
+        timeout_in_client_kwargs: Whether the request timeout goes under
+            ``client_kwargs`` instead of the top-level ``timeout`` kwarg.
     """
 
     model_type: type[BaseChatModel]
@@ -59,6 +61,11 @@ class ProviderConfig:
     # app.guardrails.llm_classifier's module docstring for why that distinction matters.
     infra_error_types: tuple[type[Exception], ...] = ()
 
+    # A chat model with no top-level `timeout` field silently drops a bare `timeout=`
+    # kwarg (ChatOllama does). For those, the timeout is nested under `client_kwargs`,
+    # which is forwarded verbatim to the underlying HTTP client.
+    timeout_in_client_kwargs: bool = False
+
 
 PROVIDERS: Final[dict[str, ProviderConfig]] = {
     "ollama": ProviderConfig(
@@ -67,6 +74,7 @@ PROVIDERS: Final[dict[str, ProviderConfig]] = {
         # ollama.Client reads OLLAMA_HOST as its API base fallback.
         base_url_env_vars=("OLLAMA_HOST",),
         infra_error_types=(ollama.ResponseError,),
+        timeout_in_client_kwargs=True,
     ),
     "openai": ProviderConfig(
         model_type=ChatOpenAI,
