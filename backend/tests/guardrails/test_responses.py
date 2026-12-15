@@ -4,15 +4,13 @@ import json
 import re
 
 import pytest
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
-from langchain_ollama import ChatOllama
-from pydantic import Field, ValidationError
+from pydantic import ValidationError
 
 from app.guardrails.classifier import GuardrailCategory, GuardrailMatch
 from app.guardrails.resources import CrisisResource, CrisisResourceList
 from app.guardrails.responses import _INTRO_TIMEOUT_SECONDS, GuardrailIntro, build_guardrail_response
 from app.services.structured_output import render_json_shape
+from tests.fake_chat_model import FakeChatModel, replying_with
 from tests.prompts.shape import shape_field_names
 
 _DRAFT_RESOURCE_LIST = CrisisResourceList(
@@ -33,47 +31,34 @@ _DRAFT_RESOURCE_LIST = CrisisResourceList(
 )
 
 
-class _IntroModel(ChatOllama):
-    """A real ``ChatOllama`` whose provider call is replaced, so the structured-output chain still runs.
-
-    Each reply is the intro text the model "writes", returned as the JSON object Ollama's
-    structured-output mode produces; the last reply repeats once the list runs out.
-    """
-
-    replies: list[str] = Field(default_factory=list)
-    raises: bool = False
-    received: list[list[BaseMessage]] = Field(default_factory=list)
-
-    async def _agenerate(self, messages: list[BaseMessage], *args: object, **kwargs: object) -> ChatResult:
-        self.received.append(messages)
-        if self.raises:
-            msg = "The model call failed."
-            raise RuntimeError(msg)
-        text = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
-        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=json.dumps({"text": text})))])
-
-
 def _patch_chat_model(
     monkeypatch: pytest.MonkeyPatch,
     intro_text: str | list[str] = "Localized intro text.",
     *,
     raises: bool = False,
-) -> _IntroModel:
+) -> FakeChatModel:
     """Patch the model ``_localized_intro`` builds for itself, and return it for assertions.
 
     ``build_guardrail_response`` builds its own short-timeout model per call (see
     ``app.guardrails.responses._localized_intro``) rather than taking an injected one, so
     tests control its behavior by patching the factory function it calls.
     """
-    replies = [intro_text] if isinstance(intro_text, str) else intro_text
-    model = _IntroModel(model="test-model", replies=replies, raises=raises)
+    texts = [intro_text] if isinstance(intro_text, str) else intro_text
+    if raises:
+        respond = replying_with(RuntimeError("The model call failed."))
+    else:
+        # The intro text the model "writes", as the JSON object Ollama's structured-output mode
+        # produces. Sent as raw content rather than a GuardrailIntro, so a test can hand it text
+        # the schema's own validators would refuse to construct.
+        respond = replying_with(*(json.dumps({"text": text}) for text in texts))
+    model = FakeChatModel(model="test-model", respond=respond)
     monkeypatch.setattr("app.guardrails.responses.build_chat_model", lambda *_args, **_kwargs: model)
     return model
 
 
-def _sent_prompt(model: _IntroModel) -> str:
-    """Extract the prompt text ``_localized_intro`` sent to the model."""
-    return str(model.received[-1][-1].content)
+def _sent_prompt(model: FakeChatModel) -> str:
+    """The prompt text ``_localized_intro`` last sent to the model."""
+    return model.received[-1]
 
 
 async def test_out_of_scope_response_uses_the_localized_intro_only(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -306,9 +291,9 @@ async def test_localized_intro_uses_a_bounded_timeout(monkeypatch: pytest.Monkey
     match = GuardrailMatch(category=GuardrailCategory.OUT_OF_SCOPE, reason="off-topic")
     build_chat_model_calls: list[tuple[object, ...]] = []
 
-    def fake_build_chat_model(*args: object, **kwargs: object) -> _IntroModel:
+    def fake_build_chat_model(*args: object, **kwargs: object) -> FakeChatModel:
         build_chat_model_calls.append((args, kwargs))
-        return _IntroModel(model="test-model", replies=["Localized intro text."])
+        return FakeChatModel(model="test-model", respond=replying_with(json.dumps({"text": "Localized intro text."})))
 
     monkeypatch.setattr("app.guardrails.responses.build_chat_model", fake_build_chat_model)
 
