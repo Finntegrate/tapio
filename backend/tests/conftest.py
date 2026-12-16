@@ -1,14 +1,12 @@
 """Shared fixtures for backend tests: RAG/agent unit tests and the FastAPI API tests."""
 
 from collections.abc import Iterator
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
-from langchain_ollama import ChatOllama
 
 from app.agents.router import AgentRouter
 from app.dependencies import get_guardrail_classifier, get_orchestrator, get_orchestrator_graph
@@ -17,6 +15,7 @@ from app.guardrails import GuardrailClassifierProtocol, LLMGuardrailClassifier
 from app.guardrails.llm_classifier import GuardrailCheckResult
 from app.guardrails.responses import GuardrailIntro
 from app.main import app
+from tests.fake_chat_model import FakeChatModel
 
 # ============================================================================
 # Mock fixtures for RAG/agent unit tests
@@ -103,10 +102,7 @@ def _stub_guardrail_intro_model(monkeypatch: pytest.MonkeyPatch) -> None:
     Autouse so this is safe by default; ``tests/guardrails/test_responses.py`` overrides
     it per test to control the generated intro text.
     """
-    model = Mock(spec=BaseChatModel)
-    model.with_structured_output.return_value.ainvoke = AsyncMock(
-        return_value=GuardrailIntro(text="Mocked guardrail intro.")
-    )
+    model = FakeChatModel(model="test-model", respond=lambda _prompt: GuardrailIntro(text="Mocked guardrail intro."))
     monkeypatch.setattr("app.guardrails.responses.build_chat_model", lambda *_args, **_kwargs: model)
 
 
@@ -172,20 +168,18 @@ def mock_orchestrator_graph(fake_agent_router: AgentRouter) -> Mock:
 
 @pytest.fixture
 def fake_guardrail_classifier() -> GuardrailClassifierProtocol:
-    """A real LLMGuardrailClassifier with its structured model call stubbed.
+    """A real LLMGuardrailClassifier over a fake chat model.
 
-    Constructing ``LLMGuardrailClassifier`` doesn't touch the network (the
-    ``ChatOllama`` binding is lazy), so the classifier's own routing/priority
-    logic runs for real; only the underlying model call is replaced, keyed
-    off which check's prompt it receives so route/streaming tests stay
+    The classifier and its structured-output parsing run for real; only the
+    provider call is replaced (see ``tests.fake_chat_model``), answering by
+    which check's prompt it receives so route/streaming tests stay
     deterministic without a live Ollama connection. Recognizes exactly the
     two phrasings used in ``tests/routes/test_chat.py``'s guardrail tests;
     ``LLMGuardrailClassifier`` itself is covered more broadly in
     ``tests/guardrails/test_llm_classifier.py``.
     """
-    classifier = LLMGuardrailClassifier(ChatOllama(model="test-model"))
 
-    async def fake_ainvoke(prompt: str) -> GuardrailCheckResult:
+    def respond(prompt: str) -> GuardrailCheckResult:
         # The few-shot examples baked into every check's own prompt can themselves
         # contain trigger phrases (e.g. the crisis check's own example text mentions
         # "kill myself"), so only the actual message section is checked for a match.
@@ -196,10 +190,7 @@ def fake_guardrail_classifier() -> GuardrailClassifierProtocol:
             return GuardrailCheckResult(match=True, subtype="none", reason="Off-topic creative writing request.")
         return GuardrailCheckResult(match=False, subtype="none", reason="")
 
-    classifier._structured_model._runnable = classifier._structured_model._retry_runnable = SimpleNamespace(
-        ainvoke=fake_ainvoke
-    )
-    return classifier
+    return LLMGuardrailClassifier(FakeChatModel(model="test-model", respond=respond))
 
 
 @pytest.fixture
