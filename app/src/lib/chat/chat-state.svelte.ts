@@ -10,6 +10,8 @@ export interface DisplayMessage {
 	routing?: RoutingEventData;
 	color?: string;
 	citations?: Citation[];
+	/** True when the reply is shown instead of an answer (a guardrail refusal or the no-source message). */
+	replacesAnswer?: boolean;
 	isStreaming?: boolean;
 }
 
@@ -61,8 +63,12 @@ export class ChatStore {
 							(agent) => agent.id === event.data.agent_id
 						)?.color;
 						break;
+					case 'guardrail':
+						assistantMessage.replacesAnswer = true;
+						break;
 					case 'citation':
 						assistantMessage.citations = event.data.citations;
+						if (event.data.no_source) assistantMessage.replacesAnswer = true;
 						break;
 					case 'token':
 						assistantMessage.content += event.data.text;

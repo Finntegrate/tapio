@@ -39,6 +39,12 @@ export interface CitationEventData {
 	no_source?: boolean;
 }
 
+/** A guardrail interception: the reply that follows is a refusal, not a RAG answer. */
+export interface GuardrailEventData {
+	category: 'crisis' | 'legal_sensitive' | 'out_of_scope';
+	reason: string;
+}
+
 export interface TokenEventData {
 	text: string;
 }
@@ -55,6 +61,7 @@ export interface HealthResponse {
 
 export type ChatStreamEvent =
 	| { kind: 'routing'; data: RoutingEventData }
+	| { kind: 'guardrail'; data: GuardrailEventData }
 	| { kind: 'citation'; data: CitationEventData }
 	| { kind: 'token'; data: TokenEventData }
 	| { kind: 'done' }
