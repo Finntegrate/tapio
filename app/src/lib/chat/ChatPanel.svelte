@@ -4,6 +4,7 @@
 	import MessageList from './MessageList.svelte';
 	import ChatInput from './ChatInput.svelte';
 	import AgentSidebar from './AgentSidebar.svelte';
+	import RefusalNotice from '$lib/safety/RefusalNotice.svelte';
 	import { AUTO_ROUTE } from '$lib/api/types';
 	import * as m from '$lib/paraglide/messages.js';
 
@@ -37,7 +38,7 @@
 		<MessageList messages={chat.messages} />
 
 		{#if chat.error}
-			<p class="shrink-0 px-4 pb-2 text-sm text-red-400">{chat.error}</p>
+			<RefusalNotice message={chat.error} />
 		{/if}
 
 		<ChatInput disabled={chat.isStreaming} onsend={(text) => chat.sendMessage(text)} />

@@ -7,6 +7,7 @@ import type {
 	ChatStreamEvent,
 	CitationEventData,
 	ErrorEventData,
+	GuardrailEventData,
 	HealthResponse,
 	RoutingEventData,
 	TokenEventData
@@ -32,7 +33,7 @@ interface ChatStreamRequest {
 	agent_id: string;
 }
 
-/** Stream one chat turn's SSE events: routing, citation, token(s), then done or error. */
+/** Stream one chat turn's SSE events: routing, guardrail (if intercepted), citation, token(s), then done or error. */
 export async function* streamChat(
 	body: ChatStreamRequest,
 	options: { signal?: AbortSignal } = {}
@@ -53,6 +54,9 @@ export async function* streamChat(
 		switch (event) {
 			case 'routing':
 				yield { kind: 'routing', data: JSON.parse(data) as RoutingEventData };
+				break;
+			case 'guardrail':
+				yield { kind: 'guardrail', data: JSON.parse(data) as GuardrailEventData };
 				break;
 			case 'citation':
 				yield { kind: 'citation', data: JSON.parse(data) as CitationEventData };
