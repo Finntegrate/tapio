@@ -3,6 +3,7 @@
 	import type { DisplayMessage } from './chat-state.svelte';
 	import GuideBadge from './GuideBadge.svelte';
 	import CitationList from './CitationList.svelte';
+	import EmergencyLine from '$lib/safety/EmergencyLine.svelte';
 
 	interface Props {
 		message: DisplayMessage;
@@ -30,6 +31,10 @@
 			<p class="text-pine-400 italic">{m.chat_thinking()}</p>
 		{/if}
 	</div>
+
+	{#if message.replacesAnswer && !message.isStreaming}
+		<EmergencyLine />
+	{/if}
 
 	{#if message.citations && message.citations.length > 0}
 		<CitationList citations={message.citations} />
