@@ -74,6 +74,8 @@ crawler  ── Markdown + source_url ──>  content/  ── embeddings ─�
 
 A crawler collects official source pages, an ingestion pipeline chunks and embeds them into a vector store, and a FastAPI backend runs the multi-agent retrieval and routing logic ([LangGraph](https://www.langchain.com/langgraph)) behind a chat API. A SvelteKit web app is the reference client. See [Documentation](#documentation) below for the full architecture and product spec.
 
+The optional [Suomi.fi Service Catalogue importer](ingest/README.md#municipal-and-regional-services) adds municipal and regional services to the same Markdown collection.
+
 ## Documentation
 
 | Document | Covers |
