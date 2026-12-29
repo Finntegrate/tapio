@@ -13,6 +13,11 @@ describe('RefusalNotice.svelte', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'In an emergency, call 112.' }))
 			.toHaveAttribute('href', 'tel:112');
+		await expect
+			.element(
+				page.getByRole('link', { name: 'MIELI Crisis Helpline, 24/7 in Finnish: 09 2525 0111' })
+			)
+			.toHaveAttribute('href', 'tel:+358925250111');
 	});
 
 	it('is announced to assistive technology', async () => {
